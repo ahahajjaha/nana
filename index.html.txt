@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Philips Realtime Portal</title>
+    <style>
+        :root {
+            --philips-blue: #0b5cad;
+            --philips-cyan: #00e5ff;
+            --bg-dark: #0a0e17;
+            --card-bg: #121824;
+            --border-color: #1f293d;
+            --text-light: #ffffff;
+            --text-muted: #74859c;
+            --danger: #ff3b30;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--text-light); min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 15px; }
+        .app-container { width: 100%; max-width: 400px; height: 80vh; max-height: 650px; background-color: var(--card-bg); border-radius: 20px; padding: 30px 20px; border: 1px solid var(--border-color); box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+        .screen { display: none; height: 100%; flex-direction: column; justify-content: center; }
+        .screen.active { display: flex; }
+        h2 { text-align: center; font-size: 1.6rem; font-weight: 700; color: #fff; margin-bottom: 5px; }
+        h2 span { color: var(--philips-cyan); }
+        .subtitle { text-align: center; color: var(--text-muted); font-size: 0.85rem; margin-bottom: 30px; text-transform: uppercase; letter-spacing: 1px; }
+        label { font-size: 0.75rem; color: var(--philips-cyan); font-weight: 700; text-transform: uppercase; margin-bottom: 5px; display: block; }
+        input, select { width: 100%; padding: 14px; margin-bottom: 20px; border-radius: 10px; border: 1px solid var(--border-color); background: #0c101a; color: #fff; font-size: 0.95rem; outline: none; }
+        input:focus, select:focus { border-color: var(--philips-cyan); }
+        button { width: 100%; padding: 15px; background: var(--philips-blue); color: #fff; border: none; border-radius: 10px; font-weight: 700; text-transform: uppercase; cursor: pointer; }
+        button:hover { background: #084b8c; }
+        .chat-box { flex: 1; background: #0c101a; border-radius: 12px; padding: 15px; overflow-y: auto; margin-bottom: 15px; border: 1px solid var(--border-color); display: flex; flex-direction: column; }
+        .msg { padding: 10px 14px; border-radius: 12px; margin: 5px 0; max-width: 80%; font-size: 0.9rem; line-height: 1.4; }
+        .msg.sent { background: var(--philips-blue); align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg.received { background: #1f293d; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg-meta { font-size: 0.65rem; color: rgba(255,255,255,0.5); margin-bottom: 3px; font-weight: 700; }
+        .chat-footer { display: flex; gap: 10px; } .chat-footer input { margin: 0; }
+        .chat-footer button { width: auto; padding: 0 20px; background: var(--philips-cyan); color: #000; }
+        .action-row { display: flex; gap: 10px; margin-top: 5px; }
+        .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+        .back-link { text-align: center; margin-top: 20px; font-size: 0.8rem; color: var(--text-muted); cursor: pointer; font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Schermata di Selezione -->
+    <div id="scr-gate" class="screen active">
+        <h2>Philips <span>Connect</span></h2>
+        <p class="subtitle">Sincronizzazione Web Internet</p>
+        <button onclick="changeScreen('scr-client')">Accedi come Cliente (Signora)</button>
+        <button onclick="changeScreen('scr-team')" style="background:transparent; border:1px solid var(--philips-cyan); margin-top:15px; color:var(--philips-cyan);">Accedi come Operatore Philips</button>
+    </div>
+    
+    <!-- Schermata Cliente -->
+    <div id="scr-client" class="screen">
+        <h2>Customer Portal</h2>
+        <p class="subtitle">Configurazione utente</p>
+        <label>Nome Utente</label>
+        <input type="text" id="c-user" placeholder="es. Signora Maria">
+        <label>Password Account</label>
+        <input type="password" id="c-pass" placeholder="Imposta password">
+        <label>Assegna Operatore</label>
+        <select id="c-target"><option value="Luigi">Luigi (Team Philips)</option><option value="Pietro">Pietro (Team Philips)</option></select>
+        <button onclick="actionRegister()">Avvia Canale di Rete</button>
+        <div class="back-link" onclick="changeScreen('scr-gate')">← Torna Indietro</div>
+    </div>
+    
+    <!-- Schermata Operatore -->
+    <div id="scr-team" class="screen">
+        <h2>Staff Console</h2>
+        <p class="subtitle">Autenticazione dipendente</p>
+        <label>Identificativo Operatore</label>
+        <select id="t-user"><option value="Luigi">Luigi</option><option value="Pietro">Pietro</option></select>
+        <label>Password di Servizio</label>
+        <input type="password" id="t-pass" placeholder="Inserisci password d'ufficio">
+        <label>Seleziona Cliente Disponibile</label>
+        <select id="t-target"><option value="Signora Maria">Signora Maria</option></select>
+        <button onclick="actionLogin()">Verifica ed Entra</button>
+        <div class="back-link" onclick="changeScreen('scr-gate')">← Torna Indietro</div>
+    </div>
+    
+    <!-- Schermata Chat -->
+    <div id="scr-chat" class="screen" style="justify-content: flex-start;">
+        <h2 id="chat-head">Line</h2>
+        <p class="subtitle" id="chat-sub"></p>
+        <div class="chat-box" id="chat-box"></div>
+        <div class="chat-footer">
+            <input type="text" id="chat-in" placeholder="Scrivi un messaggio...">
+            <button onclick="actionSend()">Invia</button>
+        </div>
+        <div class="action-row">
+            <button onclick="actionClear()" class="btn-danger">Svuota Schermo</button>
+            <button onclick="actionLogout()" style="background:rgba(255,255,255,0.05); border:1px solid #1f293d;">Esci</button>
+        </div>
+    </div>
+</div>
+
+<!-- Includiamo la libreria cloud ufficiale per lo scambio messaggi globale -->
+<script src="https://pubnub.com"></script>
+<script>
+    let myUser="", myRole="", targetUser="", pubnub=null;
+    
+    // Chiavi pubbliche demo stabili fornite da PubNub per scopi di test
+    function initPubNub() {
+        pubnub = new PubNub({
+            publishKey: 'pub-c-851f5c6f-7236-4191-9e79-bc7886470bd3',
+            subscribeKey: 'sub-c-87d4db32-9cb5-11eb-98ff-8a3034f5933d',
+            userId: myUser + "_" + Math.random().toString(36).substr(2, 4)
+        });
+
+        // Ascolta l'arrivo dei messaggi da internet in tempo reale
+        pubnub.addListener({
+            message: function(event) {
+                let m = event.message;
+                if ((m.sender === myUser && m.receiver === targetUser) || (m.sender === targetUser && m.receiver === myUser)) {
+                    appendMessage(m);
+                }
+            }
+        });
+
+        // Si sintonizza sulla stanza di chat globale creata per la tua verifica scolastica
+        pubnub.subscribe({ channels: ['philips_project_room_sjjs91'] });
+    }
+
+    function changeScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function actionRegister() {
+        let user = document.getElementById('c-user').value.trim();
+        let pass = document.getElementById('c-pass').value.trim();
+        if(!user || !pass) { alert("Inserisci nome e password!"); return; }
+        myUser = user; myRole = "client"; targetUser = document.getElementById('c-target').value;
+        startChat();
+    }
+
+    function actionLogin() {
+        let pass = document.getElementById('t-pass').value.trim();
+        if(pass !== "1234") { alert("Password operatore errata! Usa 1234 per entrare."); return; }
+        myUser = document.getElementById('t-user').value; myRole = "team"; targetUser = document.getElementById('t-target').value;
+        startChat();
+    }
+
+    function startChat() {
+        changeScreen('scr-chat');
+        document.getElementById('chat-head').innerText = myUser;
+        document.getElementById('chat-sub').innerText = "Linea Internet con: " + targetUser;
+        document.getElementById('chat-box').innerHTML = "";
+        initPubNub();
+    }
+
+    function actionSend() {
+        let input = document.getElementById('chat-in'); let text = input.value.trim(); if(!text || !pubnub) return;
+        
+        // Invia il pacchetto dati direttamente sui server internet di PubNub
+        pubnub.publish({
+            channel: 'philips_project_room_sjjs91',
+            message: { sender: myUser, receiver: targetUser, msg: text, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }
+        });
+        input.value = "";
+    }
+
+    function appendMessage(m) {
+        let box = document.getElementById('chat-box');
+        let d = document.createElement('div');
+        d.className = `msg ${m.sender === myUser ? 'sent' : 'received'}`;
+        d.innerHTML = `<div class="msg-meta">${m.sender} • ${m.time}</div>${m.msg}`;
+        box.appendChild(d);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function actionClear() { document.getElementById('chat-box').innerHTML = ""; }
+    function actionLogout() { if(pubnub) { pubnub.unsubscribeAll(); } changeScreen('scr-gate'); }
+</script>
+</body>
+</html>
